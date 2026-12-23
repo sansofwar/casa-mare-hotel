@@ -1,0 +1,72 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum RoomStatus {
+  AVAILABLE
+  OCCUPIED
+  CLEANING
+  MAINTENANCE
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CHECKED_IN
+  CHECKED_OUT
+  CANCELLED
+}
+
+model Room {
+  id                 String        @id @default(cuid())
+  slug               String        @unique
+  name               String
+  category           String
+  description        String
+  pricePerNightCents Int
+  maxGuests          Int
+  areaSqm            Int
+  bedType            String
+  viewType           String
+  amenitiesJson      String
+  status             RoomStatus    @default(AVAILABLE)
+  featured           Boolean       @default(false)
+  imageUrl           String?
+  accentColor        String        @default("#0f766e")
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  reservations       Reservation[]
+
+  @@index([category])
+  @@index([status])
+}
+
+model Reservation {
+  id              String            @id @default(cuid())
+  code            String            @unique
+  roomId          String
+  room            Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  guestName       String
+  guestEmail      String
+  guestPhone      String
+  guestsCount     Int
+  checkIn         DateTime
+  checkOut        DateTime
+  nights          Int
+  subtotalCents   Int
+  serviceFeeCents Int
+  totalCents      Int
+  notes           String?
+  status          ReservationStatus @default(CONFIRMED)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([roomId, checkIn, checkOut])
+  @@index([status])
+  @@index([checkIn])
+}

@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-canvas: #fbf8f3;
+  --bg-surface: #ffffff;
+  --bg-sand: #f2ece1;
+  --border-subtle: #e5ddd0;
+  --border-strong: #d4c8b6;
+  --ink-primary: #12262d;
+  --ink-secondary: #546166;
+  --brand-navy: #163a47;
+  --brand-navy-hover: #0f2a34;
+  --accent-gold: #b08952;
+  --accent-olive: #3d5a4c;
+  --status-available-text: #245b3f;
+  --status-available-bg: #e8f3ec;
+  --status-available-border: #c7e2d2;
+  --status-occupied-text: #163a47;
+  --status-occupied-bg: #e6eef1;
+  --status-occupied-border: #c2d5dc;
+  --status-cleaning-text: #9a651a;
+  --status-cleaning-bg: #fdf3e3;
+  --status-cleaning-border: #f3d9b1;
+  --status-maintenance-text: #9b3232;
+  --status-maintenance-bg: #faeaea;
+  --status-maintenance-border: #edcaca;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.hotel-shadow {
+  box-shadow: 0 8px 30px rgba(18, 38, 45, 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #12262d !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-card {
+    box-shadow: none !important;
+    border: 1px solid #d4c8b6 !important;
+    break-inside: avoid;
+  }
+}
