@@ -210,7 +210,7 @@ export function buildReservationWhatsAppUrl(params: {
 }): string {
   const hotelPhone =
     process.env.NEXT_PUBLIC_HOTEL_WHATSAPP?.replace(/\D/g, "") ||
-    "5584992038075";
+    "5584994671154";
 
   const lines = [
     `Olá, Brisa Mar Boutique Hotel! Acabei de confirmar minha reserva pelo site.`,
