@@ -87,13 +87,15 @@ export async function POST(request: NextRequest) {
   if (!roomId && !roomSlug) {
     details.roomId = "Selecione uma acomodação.";
   }
-  if (guestName.length < 3) {
-    details.guestName = "Informe o nome completo do hóspede (mínimo 3 caracteres).";
+  if (guestName.length < 3 || guestName.length > 120) {
+    details.guestName =
+      "Informe o nome completo do hóspede (entre 3 e 120 caracteres).";
   }
-  if (!EMAIL_REGEX.test(guestEmail)) {
+  if (guestEmail.length > 160 || !EMAIL_REGEX.test(guestEmail)) {
     details.guestEmail = "Informe um e-mail válido.";
   }
-  if (guestPhone.replace(/\D/g, "").length < 8) {
+  const phoneDigits = guestPhone.replace(/\D/g, "");
+  if (phoneDigits.length < 8 || phoneDigits.length > 15 || guestPhone.length > 30) {
     details.guestPhone = "Informe um telefone ou WhatsApp válido com DDD.";
   }
   if (!Number.isInteger(parsedGuests) || parsedGuests < 1 || parsedGuests > 10) {
@@ -133,9 +135,19 @@ export async function POST(request: NextRequest) {
 
   try {
     const created = await prisma.$transaction(async (tx) => {
+      const roomSelect = {
+        id: true,
+        name: true,
+        status: true,
+        maxGuests: true,
+        pricePerNightCents: true,
+      };
       const room = roomId
-        ? await tx.room.findUnique({ where: { id: roomId } })
-        : await tx.room.findUnique({ where: { slug: roomSlug } });
+        ? await tx.room.findUnique({ where: { id: roomId }, select: roomSelect })
+        : await tx.room.findUnique({
+            where: { slug: roomSlug },
+            select: roomSelect,
+          });
 
       if (!room) {
         throw new ReservationValidationError("Acomodação não encontrada.", 404);

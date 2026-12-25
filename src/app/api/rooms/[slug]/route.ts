@@ -14,31 +14,48 @@ type RouteContext = {
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
     const { slug } = await context.params;
-    const normalizedSlug = decodeURIComponent(slug).trim().toLowerCase();
-
-    const room = await prisma.room.findUnique({
-      where: { slug: normalizedSlug },
-    });
-
-    if (!room) {
+    let decodedSlug: string;
+    try {
+      decodedSlug = decodeURIComponent(slug);
+    } catch {
+      return NextResponse.json(
+        { error: "Acomodação não encontrada." },
+        { status: 404 }
+      );
+    }
+    const normalizedSlug = decodedSlug.trim().toLowerCase();
+    if (!normalizedSlug) {
       return NextResponse.json(
         { error: "Acomodação não encontrada." },
         { status: 404 }
       );
     }
 
-    const reservations = await prisma.reservation.findMany({
-      where: {
-        roomId: room.id,
-        status: { in: [...ACTIVE_RESERVATION_STATUSES] },
-      },
-      orderBy: { checkIn: "asc" },
-      select: {
-        checkIn: true,
-        checkOut: true,
-        status: true,
+    const roomWithReservations = await prisma.room.findUnique({
+      where: { slug: normalizedSlug },
+      include: {
+        reservations: {
+          where: {
+            status: { in: [...ACTIVE_RESERVATION_STATUSES] },
+          },
+          orderBy: { checkIn: "asc" },
+          select: {
+            checkIn: true,
+            checkOut: true,
+            status: true,
+          },
+        },
       },
     });
+
+    if (!roomWithReservations) {
+      return NextResponse.json(
+        { error: "Acomodação não encontrada." },
+        { status: 404 }
+      );
+    }
+
+    const { reservations, ...room } = roomWithReservations;
 
     const bookedRanges = reservations.map((item) => ({
       checkIn: toDateKey(item.checkIn),

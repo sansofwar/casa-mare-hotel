@@ -13,6 +13,13 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
+class ReservationConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ReservationConflictError";
+  }
+}
+
 export async function PATCH(request: NextRequest, context: RouteContext) {
   let body: Record<string, unknown>;
   try {
@@ -35,7 +42,13 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     const { id } = await context.params;
     const existing = await prisma.reservation.findUnique({
       where: { id },
-      include: { room: true },
+      select: {
+        id: true,
+        roomId: true,
+        status: true,
+        checkIn: true,
+        checkOut: true,
+      },
     });
 
     if (!existing) {
@@ -71,6 +84,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         );
       }
       const trimmed = typeof body.notes === "string" ? body.notes.trim() : null;
+      if (trimmed && trimmed.length > 500) {
+        return NextResponse.json(
+          { error: "As observações devem ter no máximo 500 caracteres." },
+          { status: 400 }
+        );
+      }
       updateData.notes = trimmed && trimmed.length > 0 ? trimmed : null;
     }
 
@@ -91,48 +110,55 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         existing.status
       );
 
-    if (reactivating) {
-      const otherBookings = await prisma.reservation.findMany({
-        where: {
-          roomId: existing.roomId,
-          id: { not: existing.id },
-          status: { in: [...ACTIVE_RESERVATION_STATUSES] },
-        },
-        select: { checkIn: true, checkOut: true },
-      });
-
-      const conflict = otherBookings.find((booking) =>
-        hasDateOverlap(
-          existing.checkIn,
-          existing.checkOut,
-          booking.checkIn,
-          booking.checkOut
-        )
-      );
-
-      if (conflict) {
-        return NextResponse.json(
-          {
-            error: `Não foi possível reativar: já existe reserva ativa neste quarto entre ${toDateKey(conflict.checkIn)} e ${toDateKey(conflict.checkOut)}.`,
-          },
-          { status: 409 }
-        );
-      }
-    }
-
     const updated = await prisma.$transaction(async (tx) => {
-      if (updateData.status && updateData.status !== existing.status) {
-        if (nextStatus === ReservationStatus.CHECKED_IN) {
-          await tx.room.update({
-            where: { id: existing.roomId },
-            data: { status: RoomStatus.OCCUPIED },
-          });
-        } else if (nextStatus === ReservationStatus.CHECKED_OUT) {
-          await tx.room.update({
-            where: { id: existing.roomId },
-            data: { status: RoomStatus.CLEANING },
-          });
+      if (reactivating) {
+        const otherBookings = await tx.reservation.findMany({
+          where: {
+            roomId: existing.roomId,
+            id: { not: existing.id },
+            status: { in: [...ACTIVE_RESERVATION_STATUSES] },
+          },
+          select: { checkIn: true, checkOut: true },
+        });
+
+        const conflict = otherBookings.find((booking) =>
+          hasDateOverlap(
+            existing.checkIn,
+            existing.checkOut,
+            booking.checkIn,
+            booking.checkOut
+          )
+        );
+
+        if (conflict) {
+          throw new ReservationConflictError(
+            `Não foi possível reativar: já existe reserva ativa neste quarto entre ${toDateKey(conflict.checkIn)} e ${toDateKey(conflict.checkOut)}.`
+          );
         }
+      }
+
+      const roomStatusTarget =
+        updateData.status && updateData.status !== existing.status
+          ? nextStatus === ReservationStatus.CHECKED_IN
+            ? RoomStatus.OCCUPIED
+            : nextStatus === ReservationStatus.CHECKED_OUT
+              ? RoomStatus.CLEANING
+              : null
+          : null;
+
+      if (roomStatusTarget) {
+        const [, updatedReservation] = await Promise.all([
+          tx.room.update({
+            where: { id: existing.roomId },
+            data: { status: roomStatusTarget },
+          }),
+          tx.reservation.update({
+            where: { id: existing.id },
+            data: updateData,
+            include: { room: true },
+          }),
+        ]);
+        return updatedReservation;
       }
 
       return tx.reservation.update({
@@ -147,6 +173,9 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof ReservationConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     console.error("PATCH /api/admin/reservations/[id] error:", error);
     return NextResponse.json(
       { error: "Erro ao atualizar reserva." },

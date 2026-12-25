@@ -5,7 +5,11 @@ type Bucket = {
   resetAt: number;
 };
 
+const PRUNE_INTERVAL_MS = 60_000;
+const MAX_BUCKETS = 2_000;
+
 const buckets = new Map<string, Bucket>();
+let lastPrunedAt = 0;
 
 function getClientIp(request: NextRequest): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -18,11 +22,25 @@ function getClientIp(request: NextRequest): string {
   return "local";
 }
 
-function pruneExpired(now: number) {
-  if (buckets.size <= 500) return;
+function pruneBuckets(now: number) {
+  if (now - lastPrunedAt < PRUNE_INTERVAL_MS && buckets.size <= MAX_BUCKETS) {
+    return;
+  }
+
+  lastPrunedAt = now;
   for (const [key, bucket] of buckets) {
     if (bucket.resetAt <= now) {
       buckets.delete(key);
+    }
+  }
+
+  if (buckets.size > MAX_BUCKETS) {
+    const overflow = buckets.size - MAX_BUCKETS;
+    let removed = 0;
+    for (const key of buckets.keys()) {
+      buckets.delete(key);
+      removed += 1;
+      if (removed >= overflow) break;
     }
   }
 }
@@ -34,7 +52,7 @@ export function enforceRateLimit(
   windowMs = 60_000
 ): NextResponse | null {
   const now = Date.now();
-  pruneExpired(now);
+  pruneBuckets(now);
 
   const key = `${scope}:${getClientIp(request)}`;
   const current = buckets.get(key);
@@ -53,7 +71,10 @@ export function enforceRateLimit(
       },
       {
         status: 429,
-        headers: { "Retry-After": String(retryAfter) },
+        headers: {
+          "Retry-After": String(retryAfter),
+          "Cache-Control": "no-store",
+        },
       }
     );
   }
