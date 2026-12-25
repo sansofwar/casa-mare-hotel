@@ -1,5 +1,3 @@
-"use client";
-
 import Image from "next/image";
 
 const ROOM_IMAGE_MAP: Record<string, string> = {

@@ -7,21 +7,26 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-export const SERVICE_FEE_RATE = 0.1;
+const SERVICE_FEE_RATE = 0.1;
 
-export const ROOM_STATUSES: readonly RoomStatus[] = [
+const ROOM_STATUS_SET = new Set<string>([
   "AVAILABLE",
   "OCCUPIED",
   "CLEANING",
   "MAINTENANCE",
-] as const;
+]);
 
-export const RESERVATION_STATUSES: readonly ReservationStatus[] = [
+const RESERVATION_STATUS_SET = new Set<string>([
   "CONFIRMED",
   "CHECKED_IN",
   "CHECKED_OUT",
   "CANCELLED",
-] as const;
+]);
+
+const BRL_FORMATTER = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
 
 export const ACTIVE_RESERVATION_STATUSES: readonly ReservationStatus[] = [
   "CONFIRMED",
@@ -29,14 +34,14 @@ export const ACTIVE_RESERVATION_STATUSES: readonly ReservationStatus[] = [
 ] as const;
 
 export function isRoomStatus(value: string): value is RoomStatus {
-  return (ROOM_STATUSES as readonly string[]).includes(value);
+  return ROOM_STATUS_SET.has(value);
 }
 
 export function isReservationStatus(value: string): value is ReservationStatus {
-  return (RESERVATION_STATUSES as readonly string[]).includes(value);
+  return RESERVATION_STATUS_SET.has(value);
 }
 
-export function isValidDateKey(value: string): boolean {
+function isValidDateKey(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
@@ -120,7 +125,7 @@ export function calculateStayPricing(
   };
 }
 
-export function parseAmenities(raw: string): string[] {
+function parseAmenities(raw: string): string[] {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -185,11 +190,8 @@ export async function generateUniqueReservationCode(
   return `${prefix}${String(Date.now()).slice(-4)}`;
 }
 
-export function formatCurrencyCents(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
+function formatCurrencyCents(cents: number): string {
+  return BRL_FORMATTER.format(cents / 100);
 }
 
 export function formatDateBR(dateKey: string): string {
@@ -198,7 +200,7 @@ export function formatDateBR(dateKey: string): string {
   return `${d}/${m}/${y}`;
 }
 
-export function buildReservationWhatsAppUrl(params: {
+function buildReservationWhatsAppUrl(params: {
   code: string;
   guestName: string;
   roomName: string;
@@ -227,14 +229,14 @@ export function buildReservationWhatsAppUrl(params: {
   )}`;
 }
 
-export function maskEmail(email: string): string {
+function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
   if (!local || !domain) return "***";
   const visible = local.slice(0, Math.min(2, local.length));
   return `${visible}***@${domain}`;
 }
 
-export function maskPhone(phone: string): string {
+function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   if (digits.length >= 10) {
     return `(${digits.slice(0, 2)}) *****-${digits.slice(-4)}`;

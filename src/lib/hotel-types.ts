@@ -41,12 +41,6 @@ export interface RoomWithAvailability extends RoomSummary {
   quote: StayQuote | null;
 }
 
-export interface BookedRange {
-  checkIn: string;
-  checkOut: string;
-  status: ReservationStatusType;
-}
-
 export interface ReservationRecord {
   id: string;
   code: string;
@@ -141,11 +135,13 @@ export const RESERVATION_STATUS_META: Record<
   },
 };
 
+const BRL_FORMATTER = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+
 export function formatBRL(cents: number): string {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  }).format(cents / 100);
+  return BRL_FORMATTER.format(cents / 100);
 }
 
 export function formatDateBR(dateKey: string): string {
